@@ -2,16 +2,16 @@ package com.chunkzero.example.lobby
 
 import com.chunkzero.chunk.multistom.CoroutineSession
 import com.chunkzero.chunk.multistom.SessionScope
+import com.chunkzero.chunk.multistom.assets.Assets
 import com.chunkzero.chunk.multistom.coroutines
 import com.chunkzero.chunk.multistom.repeatEvery
 import com.chunkzero.chunk.runtime.SessionProvider
 import com.chunkzero.chunk.runtime.SessionType
 import com.chunkzero.example.generated.BackendTypes.Shared.Players.JoinArgs
 import com.chunkzero.example.generated.CoroutineBackendClient
+import com.chunkzero.example.generated.Worlds
 import com.chunkzero.example.golf.Course
 import com.chunkzero.example.runGameProcess
-import com.chunkzero.example.ui.ResourcePack
-import com.chunkzero.example.world.GameWorld
 import com.chunkzero.example.world.keepAboveVoid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.launchIn
@@ -44,7 +44,7 @@ class LobbySession : CoroutineSession() {
     override suspend fun create(scope: SessionScope) {
         this.scope = scope
         course = scope.component(Course::class.java)
-        val instance = scope.component(GameWorld::class.java).load(scope)
+        val instance = Assets.world(Worlds.Lobby.CLUBHOUSE).shared(scope).await()
         scope.keepAboveVoid { course.spawn }
 
         val backend = CoroutineBackendClient(scope.coroutines.backend(requireNotNull(scope.backend)))
@@ -70,7 +70,6 @@ class LobbySession : CoroutineSession() {
         player.isInvulnerable = true
         player.food = 20
         player.teleport(course.spawn).await()
-        player.sendResourcePacks(ResourcePack.request())
         hotbar.give(player)
 
         val visitor =

@@ -7,9 +7,10 @@ along with their best rounds, persist in a TypeScript backend.
 Every piece of the stack is used:
 
 - **Chunk** runs two Kotlin gameplay apps (`lobby` and `golf`) and the backend's
-  queries, mutations, live watches and migrations.
-- **World Builder** authored both worlds. They ship as Polar files with a `marks.json`
-  sidecar holding tees, cups, hole regions, portals, leaderboards and NPC spots.
+  queries, mutations and live watches. It also ships the worlds with the deployment and
+  serves the resource pack to players.
+- **World Builder** authored both worlds. They are Polar files, each with a marks file
+  holding tees, cups, hole regions, portals, leaderboards and NPC spots.
 - **RPP** builds the resource pack.
 - **Window** generates typed Kotlin views for the play, shop, profile and scorecard
   menus and the in-round HUD.
@@ -19,7 +20,7 @@ Every piece of the stack is used:
 Use mise 2026.10.0 or newer, then run `just setup`. It installs the pinned tools,
 including the Chunk and RPP nightlies through the
 [`mise-chunkzero`](https://github.com/chunkzero/mise-chunkzero) plugin, on Linux and
-macOS (x64/arm64) and Windows (x64). Chunk's Gradle plugin and libraries, Minestom and
+macOS (x64/arm64). Chunk doesn't build on Windows; use WSL. Chunk's Gradle plugin and libraries, Minestom and
 the Window runtime resolve from `https://maven.chunkzero.com/nightlies`, and the Window
 RPP plugin resolves through `chunkzero/rpp-registry`.
 
@@ -28,7 +29,9 @@ just dev
 ```
 
 Join `localhost:25565` with Minecraft Java Edition 26.2 and accept the resource pack.
-`just dev --offline-logins` allows offline development connections.
+`just dev --offline-logins` allows offline development connections. Players on other
+machines also need `--pack-bind` and `--pack-url`, which set where they download the
+resource pack.
 
 ## Play
 
@@ -48,12 +51,14 @@ Join `localhost:25565` with Minecraft Java Edition 26.2 and accept the resource 
 
 ## Layout
 
+- `apps/scope.ts`: server list status, login routing and the resource pack.
 - `apps/lobby`: clubhouse session, menus, live leaderboards, portal and practice green.
 - `apps/golf`: course sessions, rounds, scoring and result recording.
 - `shared/`:
   - `golf/`: deterministic ball physics, the putter and ghost replays.
-  - `world/`: Polar and marks loading.
+  - `world/`: marks loading and the void check.
   - `ui/`: handwritten Window views.
+- `apps/*/assets/worlds/`: each app's world, declared in its `app.ts`, and its marks.
 - `server/`: backend schema, players, shop, rounds, courses and leaderboards.
 - `pack/src/window/`: Window UI definitions, built on the clubhouse theme in `theme/`.
 - `worlds/mark-kinds.json`: the mark kinds World Builder uses for these worlds.
@@ -66,9 +71,9 @@ run per module, such as `./gradlew :shared:test :apps:golf:test :apps:lobby:test
 ## Editing worlds
 
 Open a world in [World Builder](https://github.com/chunkzero/minestom-world-builder)
-with `worlds/mark-kinds.json` as its mark kinds. Export it, then replace `world.polar`
-and `marks.json` under `apps/<app>/src/main/resources/worlds/<name>/`. If hole pars
-change, update `server/courses.ts` to match, since the backend scores rounds against
+with `worlds/mark-kinds.json` as its mark kinds. Export it, then save its `world.polar`
+and `marks.json` as `<name>.polar` and `<name>.marks.json` in `apps/<app>/assets/worlds/`.
+If hole pars change, update `server/courses.ts` to match, since the backend scores rounds against
 those pars.
 
 ## Nightlies
@@ -76,7 +81,8 @@ those pars.
 `mise.lock` pins the Chunk and RPP CLI nightlies. Update them with
 `mise upgrade chunkzero:chunk-nightly chunkzero:rpp-nightly`.
 
-- **Chunk:** set the CLI's version on the settings plugin in `settings.gradle.kts`.
+- **Chunk:** set the CLI's version on the settings plugin in `settings.gradle.kts` and as
+  `chunk` in `gradle/libs.versions.toml`.
 - **Window:** pin a nightly with `rpp -C pack add window@<version>`, then set the same
   `window` version in `gradle/libs.versions.toml`. The plugin and JVM runtime must
   match exactly.
