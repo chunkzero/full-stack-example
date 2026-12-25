@@ -129,24 +129,12 @@ class Putter(
     }
 }
 
-/** Stands [player] [distance] blocks behind the ball at [ball] (its centre), facing [target]. */
-fun placeBehind(
-    player: Player,
+/** Where a player stands to putt: 1.5 blocks behind the ball at [ball] (its centre), facing [target]. */
+fun behindBall(
     ball: Point,
     target: Point,
-    distance: Double = 1.5,
-) {
-    var dx = target.x() - ball.x()
-    var dz = target.z() - ball.z()
-    val length = StrictMath.sqrt(dx * dx + dz * dz)
-    if (length < 1e-6) {
-        val yaw = Math.toRadians(player.position.yaw.toDouble())
-        dx = -StrictMath.sin(yaw)
-        dz = StrictMath.cos(yaw)
-    } else {
-        dx /= length
-        dz /= length
-    }
-    val yaw = Math.toDegrees(atan2(-dx, dz)).toFloat()
-    player.teleport(Pos(ball.x() - dx * distance, ball.y() - BallPhysics.RADIUS, ball.z() - dz * distance, yaw, 30f))
+): Pos {
+    val line = Vec(target.x() - ball.x(), 0.0, target.z() - ball.z()).normalize()
+    val yaw = Math.toDegrees(atan2(-line.x(), line.z())).toFloat()
+    return Pos(ball.x() - line.x() * 1.5, ball.y() - BallPhysics.RADIUS, ball.z() - line.z() * 1.5, yaw, 30f)
 }

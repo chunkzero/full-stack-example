@@ -6,7 +6,6 @@ import com.chunkzero.chunk.multistom.CoroutineSession
 import com.chunkzero.chunk.multistom.SessionScope
 import com.chunkzero.chunk.multistom.assets.Assets
 import com.chunkzero.chunk.multistom.coroutines
-import com.chunkzero.chunk.runtime.MoveResult
 import com.chunkzero.chunk.runtime.SessionProvider
 import com.chunkzero.chunk.runtime.SessionType
 import com.chunkzero.example.generated.BackendTypes.Shared.Courses
@@ -23,7 +22,9 @@ import com.chunkzero.example.ui.ScorecardMenu
 import com.chunkzero.example.ui.ScorecardRow
 import com.chunkzero.example.ui.StatusKind
 import com.chunkzero.example.ui.formatScoreToPar
+import com.chunkzero.example.world.Departures
 import com.chunkzero.example.world.keepAboveVoid
+import com.chunkzero.example.world.lockInventories
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -62,7 +63,7 @@ class GolfSession :
     private lateinit var course: Course
     private lateinit var terrain: InstanceTerrain
     private lateinit var instance: Instance
-    private lateinit var ghost: Deferred<Ghost?>
+    private lateinit var departures: Departures
     private var courseName = "Oakmere Links"
 
     private val rounds = LinkedHashMap<Player, PlayerRound>()
@@ -77,11 +78,12 @@ class GolfSession :
         course = scope.component(Course::class.java)
         instance = Assets.world(Worlds.Golf.OAKMERE).shared(scope).await()
         terrain = InstanceTerrain(instance)
-        scope.keepAboveVoid { course.spawn }
+        scope.keepAboveVoid { rounds[it]?.standing ?: course.spawn }
+        scope.lockInventories()
+        departures = Departures(scope, Destinations.Lobby.main, "the clubhouse")
 
         backend = CoroutineBackendClient(scope.coroutines.backend(requireNotNull(scope.backend)))
         scope.coroutines.launch { checkPars() }
-        ghost = scope.coroutines.async { loadGhost() }
     }
 
     override suspend fun join(player: Player) {
@@ -103,7 +105,7 @@ class GolfSession :
             logger.warn("Registering {} failed", player.username, error)
         }
         val skin = ballSkin(backend)
-        val ghost = ghost.await()
+        val ghost = loadGhost()
 
         val round =
             PlayerRound(
@@ -118,8 +120,8 @@ class GolfSession :
                 onRoundFinished = ::startSave,
                 onResultsReady = { finished, save -> scope.coroutines.launch { showResults(finished, save) } },
             )
-        rounds[player] = round
         scope.own(player, round)
+        rounds[player] = round
         refreshScorecards()
 
         player.showTitle(Title.title(Component.text(courseName), Component.text("Nine holes. Right-click to putt.")))
@@ -143,15 +145,20 @@ class GolfSession :
 
     override fun scorecard(args: SessionMethods.Golf.Default.Scorecard.Args): Boolean {
         val player = rounds.keys.firstOrNull { it.uuid.toString() == args.player() } ?: return false
-        openScorecard(player) { player.closeInventory() }
+        openScorecard(player)
         return true
     }
 
-    private fun openScorecard(
-        player: Player,
-        onBack: () -> Unit,
-    ) {
-        val menu = ScorecardMenu(player, courseName, pars, rowsFor(player), onBack) { scorecards.remove(player, it) }
+    private fun openScorecard(player: Player) {
+        val menu =
+            ScorecardMenu(
+                player,
+                courseName,
+                pars,
+                rowsFor(player),
+                onBack = { departures.depart(player) },
+                onClosed = { scorecards.remove(player, it) },
+            )
         menu.open()
         scorecards[player] = menu
     }
@@ -223,16 +230,9 @@ class GolfSession :
         if (!player.isOnline || rounds[player] !== round) return
         announce(player, round.card, result)
 
-        var moved = false
-        val toLobby = {
-            if (!moved) {
-                moved = true
-                scope.coroutines.launch { moveToLobby(player) }
-            }
-        }
-        openScorecard(player, toLobby)
+        openScorecard(player)
         delay(RESULTS_DELAY)
-        toLobby()
+        if (rounds[player] === round) departures.depart(player)
     }
 
     private fun announce(
@@ -256,27 +256,6 @@ class GolfSession :
             player.sendMessage(Component.text("New personal best!", NamedTextColor.GREEN))
         }
         rounds[player]?.showStatus(GolfStatus("Round complete", StatusKind.GOOD))
-    }
-
-    private suspend fun moveToLobby(player: Player) {
-        if (!player.isOnline || player !in rounds) return
-        val result =
-            try {
-                scope.move(player, Destinations.Lobby.main).await()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                logger.warn("Moving {} to the lobby failed", player.username, error)
-                null
-            }
-        if (result != MoveResult.ACCEPTED) {
-            player.sendMessage(
-                Component.text(
-                    "Couldn't head back to the lobby (${result ?: "error"}). Try /lobby.",
-                    NamedTextColor.RED,
-                ),
-            )
-        }
     }
 
     private fun playerBackend(player: Player) =

@@ -61,6 +61,9 @@ class GolfBall(
     val position: Vec get() = simulation.position
     val moving: Boolean get() = simulation.moving
 
+    /** Where the ball last lay still. */
+    val restPosition: Vec get() = simulation.restPosition
+
     init {
         display.setNoGravity(true)
         display.editEntityMeta(ItemDisplayMeta::class.java) {
