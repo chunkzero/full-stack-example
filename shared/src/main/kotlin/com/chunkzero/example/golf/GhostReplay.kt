@@ -10,9 +10,8 @@ import net.minestom.server.timer.Task
 import net.minestom.server.timer.TaskSchedule
 
 /**
- * Replays recorded [shots] for [hole] from its tee as a ghost ball only [viewer] sees. Each shot fires [delayTicks]
- * after the ghost comes to rest; out-of-bounds shots go back to their reset position like a played ball. Calls
- * [onFinish] and removes the ghost after it sinks or runs out of shots; it also goes away if [viewer] leaves.
+ * Replays recorded [shots] for [hole] from its tee as a ghost ball only [viewer] sees, pausing between shots. The ghost
+ * disappears after it sinks or runs out of shots.
  */
 class GhostReplay(
     private val scope: SessionScope,
@@ -21,55 +20,32 @@ class GhostReplay(
     hole: Hole,
     private val shots: List<Shot>,
     viewer: Player,
-    skin: BallSkin = BallSkin.GHOST,
-    private val delayTicks: Int = 15,
-    private val onFinish: () -> Unit = {},
 ) : AutoCloseable {
-    private val ball = GolfBall(scope, instance, terrain, hole, skin, viewer, onEvent = ::onEvent)
+    private val ball = GolfBall(scope, instance, terrain, hole, BallLook.GHOST, viewer, ::onEvent)
     private var next = 0
-    private var pending: Task? = null
-
-    init {
-        scope.own(viewer, this)
-        later(::shootNext)
-    }
+    private var pending: Task = later(::shootNext)
 
     private fun onEvent(event: BallEvent) {
-        when (event) {
-            is BallEvent.Sunk -> {
-                later(::finish)
-            }
-
-            is BallEvent.Rested -> {
-                later(::shootNext)
-            }
-
-            is BallEvent.OutOfBounds -> {
-                ball.place(event.resetPosition)
-                later(::shootNext)
-            }
-        }
+        if (event is BallEvent.OutOfBounds) ball.place(event.resetPosition)
+        pending = later(if (event is BallEvent.Sunk) ::close else ::shootNext)
     }
 
     private fun shootNext() {
-        if (next < shots.size) ball.shoot(shots[next++]) else finish()
+        if (next < shots.size) ball.shoot(shots[next++]) else close()
     }
 
-    private fun finish() {
-        close()
-        onFinish()
-    }
-
-    private fun later(action: () -> Unit) {
-        pending =
-            scope.scheduler
-                .buildTask(action)
-                .delay(TaskSchedule.tick(delayTicks))
-                .schedule()
-    }
+    private fun later(action: () -> Unit): Task =
+        scope.scheduler
+            .buildTask(action)
+            .delay(TaskSchedule.tick(PAUSE_TICKS))
+            .schedule()
 
     override fun close() {
-        pending?.cancel()
+        pending.cancel()
         ball.close()
+    }
+
+    private companion object {
+        const val PAUSE_TICKS = 15
     }
 }

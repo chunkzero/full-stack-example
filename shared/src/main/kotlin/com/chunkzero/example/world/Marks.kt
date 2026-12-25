@@ -40,7 +40,6 @@ data class Marks(
 sealed interface Mark {
     val name: String
     val kind: String?
-    val tags: Set<String>
     val properties: Map<String, String>
 
     fun string(key: String): String = requireNotNull(properties[key]) { "Mark $name has no $key" }
@@ -61,8 +60,6 @@ data class BlockPos(
     val y: Int,
     val z: Int,
 ) {
-    fun toVec() = Vec(x.toDouble(), y.toDouble(), z.toDouble())
-
     /** Centre of the block's bottom face. */
     fun bottomCenter() = Vec(x + 0.5, y.toDouble(), z + 0.5)
 }
@@ -73,13 +70,10 @@ data class BlockRegion(
     val min: BlockPos,
     val max: BlockPos,
 ) {
-    fun contains(
-        x: Double,
-        y: Double,
-        z: Double,
-    ) = x >= min.x && x < max.x + 1 && y >= min.y && y < max.y + 1 && z >= min.z && z < max.z + 1
-
-    fun contains(point: Point) = contains(point.x(), point.y(), point.z())
+    fun contains(point: Point) =
+        point.x() >= min.x && point.x() < max.x + 1 &&
+            point.y() >= min.y && point.y() < max.y + 1 &&
+            point.z() >= min.z && point.z() < max.z + 1
 }
 
 @Serializable
@@ -89,7 +83,6 @@ data class PointMark(
     val position: MarkVec,
     val yaw: Float = 0f,
     val pitch: Float = 0f,
-    override val tags: Set<String> = emptySet(),
     override val properties: Map<String, String> = emptyMap(),
 ) : Mark {
     val pos: Pos get() = Pos(position.x, position.y, position.z, yaw, pitch)
@@ -100,8 +93,6 @@ data class BlockMark(
     override val name: String,
     override val kind: String? = null,
     val position: BlockPos,
-    val state: String? = null,
-    override val tags: Set<String> = emptySet(),
     override val properties: Map<String, String> = emptyMap(),
 ) : Mark
 
@@ -111,7 +102,6 @@ data class RegionMark(
     override val kind: String? = null,
     val min: BlockPos,
     val max: BlockPos,
-    override val tags: Set<String> = emptySet(),
     override val properties: Map<String, String> = emptyMap(),
 ) : Mark {
     val region: BlockRegion get() = BlockRegion(min, max)

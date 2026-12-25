@@ -20,8 +20,8 @@ Every piece of the stack is used:
 Use mise 2026.10.0 or newer, then run `just setup`. It installs the pinned tools,
 including the Chunk and RPP nightlies through the
 [`mise-chunkzero`](https://github.com/chunkzero/mise-chunkzero) plugin, on Linux and
-macOS (x64/arm64). Chunk doesn't build on Windows; use WSL. Chunk's Gradle plugin and libraries, Minestom and
-the Window runtime resolve from `https://maven.chunkzero.com/nightlies`, and the Window
+macOS (x64/arm64). Chunk doesn't build on Windows; use WSL. Chunk's Gradle plugin and
+libraries, Minestom and the Window runtime resolve from `https://maven.chunkzero.com/nightlies`, and the Window
 RPP plugin resolves through `chunkzero/rpp-registry`.
 
 ```sh
@@ -56,7 +56,7 @@ resource pack.
 - `apps/golf`: course sessions, rounds, scoring and result recording.
 - `shared/`:
   - `golf/`: deterministic ball physics, the putter and ghost replays.
-  - `world/`: marks loading and the void check.
+  - `world/`: marks loading, player rules and moves between apps.
   - `ui/`: handwritten Window views.
 - `apps/*/assets/worlds/`: each app's world, declared in its `app.ts`, and its marks.
 - `server/`: backend schema, players, shop, rounds, courses and leaderboards.

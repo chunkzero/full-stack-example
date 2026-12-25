@@ -1,8 +1,8 @@
 import { defineVars, derive, mix, shape } from "plugin:window/ui";
 import type { Color, ShapeArt, ShapeStyle, Token, Var } from "plugin:window/ui";
 
-/** Surface colors of the clubhouse theme; `createTheme(colors, …)` recolors every art value under it. */
-export const colors = defineVars({
+/** Surface colors of the clubhouse theme. */
+const colors = defineVars({
   outline: "#0b1a10",
   wood: "#6e4424",
   felt: "#1f5a35",
@@ -13,7 +13,7 @@ export const colors = defineVars({
   ball: "#f7f7f2",
 });
 
-/** Text colors. Kotlin mirrors the ones it picks at runtime in `UiColors`. */
+/** Text colors. Kotlin has its own in `UiColors` for the ones it picks at runtime. */
 export const palette = {
   cream: "#fff6d6",
   gold: "#ffd75e",
@@ -22,8 +22,6 @@ export const palette = {
   red: "#ff6b6b",
   ink: "#2b1900",
   inkMuted: "#7a6a4a",
-  inkGreen: "#1f7a3a",
-  inkRed: "#b3261e",
 } as const;
 
 const light = "#fff3b0";

@@ -1,6 +1,8 @@
 package com.chunkzero.example.golf
 
 import com.chunkzero.example.golf.physics.Shot
+import com.chunkzero.example.ui.GolfStatus
+import com.chunkzero.example.ui.StatusKind
 
 /**
  * Scoring for one hole. Every stroke, penalties included, counts towards [MAX_STROKES]: a ball still in play at the
@@ -70,33 +72,25 @@ class RoundCard(
     /** Scores so far, null for holes not finished. */
     val scores: List<Int?> get() = holes.map { it.score }
 
-    val complete: Boolean get() = holes.all { it.finished }
-
     val total: Int get() = holes.sumOf { it.score ?: 0 }
 
     /** Strokes over (positive) or under par across the finished holes. */
     val toPar: Int get() = holes.filter { it.finished }.sumOf { it.score!! - it.par }
 }
 
-enum class ScoreTone { GOOD, NEUTRAL, BAD }
-
-data class ScoreName(
-    val text: String,
-    val tone: ScoreTone,
-)
-
+/** What the HUD calls a hole finished in [strokes]. */
 fun scoreName(
     strokes: Int,
     par: Int,
-): ScoreName {
-    if (strokes == 1) return ScoreName("Hole in one!", ScoreTone.GOOD)
+): GolfStatus {
+    if (strokes == 1) return GolfStatus("Hole in one!", StatusKind.GOOD)
     return when (val difference = strokes - par) {
-        in Int.MIN_VALUE..-3 -> ScoreName("Albatross", ScoreTone.GOOD)
-        -2 -> ScoreName("Eagle", ScoreTone.GOOD)
-        -1 -> ScoreName("Birdie", ScoreTone.GOOD)
-        0 -> ScoreName("Par", ScoreTone.NEUTRAL)
-        1 -> ScoreName("Bogey", ScoreTone.BAD)
-        2 -> ScoreName("Double bogey", ScoreTone.BAD)
-        else -> ScoreName("+$difference", ScoreTone.BAD)
+        in Int.MIN_VALUE..-3 -> GolfStatus("Albatross", StatusKind.GOOD)
+        -2 -> GolfStatus("Eagle", StatusKind.GOOD)
+        -1 -> GolfStatus("Birdie", StatusKind.GOOD)
+        0 -> GolfStatus("Par", StatusKind.INFO)
+        1 -> GolfStatus("Bogey", StatusKind.BAD)
+        2 -> GolfStatus("Double bogey", StatusKind.BAD)
+        else -> GolfStatus("+$difference", StatusKind.BAD)
     }
 }

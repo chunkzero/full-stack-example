@@ -1,6 +1,7 @@
 package com.chunkzero.example.lobby
 
 import com.chunkzero.chunk.multistom.SessionScope
+import com.chunkzero.example.golf.BallLook
 import com.chunkzero.example.golf.GolfBall
 import com.chunkzero.example.golf.Hole
 import com.chunkzero.example.golf.InstanceTerrain
@@ -15,7 +16,6 @@ import net.minestom.server.entity.Player
 import net.minestom.server.instance.Instance
 import net.minestom.server.timer.Task
 import net.minestom.server.timer.TaskSchedule
-import com.chunkzero.example.golf.BallSkin as BallLook
 
 /**
  * The practice green: stepping onto [hole] swaps the hotbar for a putter and the player's own ball at the tee. Nothing
@@ -45,7 +45,7 @@ class PracticeGreen(
             player,
             AutoCloseable {
                 practices.remove(player)?.close()
-                putters.remove(player)
+                putters.remove(player)?.close()
             },
         )
     }
@@ -153,7 +153,7 @@ class PracticeGreen(
                     .text("${hole.name}  ·  Par ${hole.par}  ·  ", NamedTextColor.GRAY)
                     .append(Component.text(strokesText(), NamedTextColor.WHITE))
             if (!putter.charging) return line
-            val filled = (putter.power.value * POWER_SEGMENTS).toInt()
+            val filled = (putter.power * POWER_SEGMENTS).toInt()
             return line
                 .append(Component.text("  ·  Power ", NamedTextColor.GRAY))
                 .append(Component.text("|".repeat(filled), NamedTextColor.GREEN))

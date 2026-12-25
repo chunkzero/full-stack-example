@@ -17,17 +17,6 @@ export default defineSchema({
     .index("by_coins", ["rankCoins"])
     .index("by_holes_in_one", ["rankHolesInOne"]),
   owned: defineTable({ player: v.player(), item: v.string() }).index("by_player", ["player", "item"]),
-  results: defineTable({
-    round: v.string(),
-    player: v.player(),
-    course: v.string(),
-    total: v.integer(),
-    par: v.integer(),
-    coins: v.integer(),
-    xp: v.integer(),
-    personalBest: v.boolean(),
-    courseRecord: v.boolean(),
-  }).index("by_round", ["round", "player"]),
   // One row per (player, course), replaced only when the player improves.
   bests: defineTable({ player: v.player(), course: v.string(), total: v.integer() })
     .index("by_player_course", ["player", "course"])
