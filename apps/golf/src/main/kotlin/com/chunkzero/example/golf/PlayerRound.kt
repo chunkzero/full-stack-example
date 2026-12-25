@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import net.kyori.adventure.sound.Sound
 import net.kyori.adventure.text.Component
 import net.minestom.server.coordinate.Point
+import net.minestom.server.coordinate.Pos
 import net.minestom.server.coordinate.Vec
 import net.minestom.server.entity.Player
 import net.minestom.server.instance.Instance
@@ -87,6 +88,9 @@ class PlayerRound(
     private val holeCard: HoleCard get() = card.holes[holeIndex]
     private val cupCenter: Vec get() = hole.cup.bottomCenter()
 
+    /** Behind where the ball last lay, or null before the first hole. */
+    val standing: Pos? get() = ball?.let { behindBall(it.restPosition, cupCenter) }
+
     fun start() {
         jobs.launch {
             delay(START_DELAY)
@@ -99,7 +103,7 @@ class PlayerRound(
         clearHole()
         ball = GolfBall(scope, instance, terrain, hole, skin, onEvent = ::onBallEvent)
         ghost?.let { replay = GhostReplay(scope, instance, terrain, hole, it.shots[index], player) }
-        placeBehind(player, hole.ballStart, cupCenter)
+        player.teleport(behindBall(hole.ballStart, cupCenter))
         holeStartedAt = ticks
         putter.armed = true
     }
@@ -140,7 +144,7 @@ class PlayerRound(
     }
 
     private fun nextStroke(ballAt: Point) {
-        placeBehind(player, ballAt, cupCenter)
+        player.teleport(behindBall(ballAt, cupCenter))
         putter.armed = true
     }
 

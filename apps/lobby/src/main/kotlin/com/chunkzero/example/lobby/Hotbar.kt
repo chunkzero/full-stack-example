@@ -5,9 +5,6 @@ import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
 import net.minestom.server.entity.Player
-import net.minestom.server.event.inventory.InventoryPreClickEvent
-import net.minestom.server.event.item.ItemDropEvent
-import net.minestom.server.event.player.PlayerSwapItemEvent
 import net.minestom.server.event.player.PlayerUseItemEvent
 import net.minestom.server.item.ItemStack
 import net.minestom.server.item.Material
@@ -41,20 +38,17 @@ enum class MenuItem(
     }
 }
 
-/** The clubhouse hotbar: one item per menu. Players can't drop, move or swap anything in the lobby. */
+/** The clubhouse hotbar: one item per menu. */
 class Hotbar(
     scope: SessionScope,
     onUse: (Player, MenuItem) -> Unit,
 ) {
     init {
-        scope.events
-            .addListener(PlayerUseItemEvent::class.java) { event ->
-                val item = MenuItem.of(event.itemStack) ?: return@addListener
-                event.isCancelled = true
-                onUse(event.player, item)
-            }.addListener(ItemDropEvent::class.java) { it.isCancelled = true }
-            .addListener(PlayerSwapItemEvent::class.java) { it.isCancelled = true }
-            .addListener(InventoryPreClickEvent::class.java) { it.isCancelled = true }
+        scope.events.addListener(PlayerUseItemEvent::class.java) { event ->
+            val item = MenuItem.of(event.itemStack) ?: return@addListener
+            event.isCancelled = true
+            onUse(event.player, item)
+        }
     }
 
     fun give(player: Player) {

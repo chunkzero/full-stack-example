@@ -6,9 +6,9 @@ import com.chunkzero.example.golf.Hole
 import com.chunkzero.example.golf.InstanceTerrain
 import com.chunkzero.example.golf.Putter
 import com.chunkzero.example.golf.ballStart
+import com.chunkzero.example.golf.behindBall
 import com.chunkzero.example.golf.physics.BallEvent
 import com.chunkzero.example.golf.physics.Shot
-import com.chunkzero.example.golf.placeBehind
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.minestom.server.entity.Player
@@ -139,7 +139,7 @@ class PracticeGreen(
             notice = null
             ball.place(hole.ballStart)
             resetting = true
-            placeBehind(player, ball.position, hole.cup.bottomCenter())
+            player.teleport(behindBall(ball.position, hole.cup.bottomCenter()))
             putter.armed = true
         }
 

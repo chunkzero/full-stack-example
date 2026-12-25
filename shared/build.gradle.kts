@@ -14,6 +14,7 @@ dependencies {
     api(libs.window.runtime)
     api(libs.window.multistom)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.slf4j.api)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

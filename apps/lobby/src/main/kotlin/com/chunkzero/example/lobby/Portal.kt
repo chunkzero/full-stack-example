@@ -1,14 +1,7 @@
 package com.chunkzero.example.lobby
 
 import com.chunkzero.chunk.multistom.SessionScope
-import com.chunkzero.chunk.multistom.coroutines
-import com.chunkzero.chunk.runtime.MoveResult
-import com.chunkzero.example.generated.Destinations
 import com.chunkzero.example.world.BlockRegion
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.future.await
-import kotlinx.coroutines.launch
-import net.kyori.adventure.sound.Sound
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
@@ -20,7 +13,6 @@ import net.minestom.server.entity.Player
 import net.minestom.server.entity.metadata.display.AbstractDisplayMeta
 import net.minestom.server.entity.metadata.display.TextDisplayMeta
 import net.minestom.server.instance.Instance
-import net.minestom.server.sound.SoundEvent
 
 /** Whether a player standing at [position] has their feet or head inside the region. */
 fun BlockRegion.containsPlayer(position: Point) = contains(position) || contains(position.add(0.0, 1.0, 0.0))
@@ -75,49 +67,5 @@ class Portal(
                 (region.min.z + region.max.z + 1) / 2.0,
             )
         label.setInstance(instance, top)
-    }
-}
-
-/** Sends players to Oakmere Links and explains when they can't go. */
-class Departures(
-    private val scope: SessionScope,
-) {
-    private val leaving = HashSet<Player>()
-
-    fun teeOff(player: Player) {
-        if (!leaving.add(player)) return
-        player.closeInventory()
-        player.sendActionBar(Component.text("Heading to the first tee...", NamedTextColor.GOLD))
-        player.playSound(Sound.sound(SoundEvent.BLOCK_PORTAL_TRIGGER, Sound.Source.MASTER, 0.3f, 1.6f))
-        scope.coroutines.launch {
-            val result =
-                try {
-                    scope.move(player, Destinations.Golf.oakmere).await()
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    null
-                } finally {
-                    leaving.remove(player)
-                }
-            if (player.isOnline) refusal(result)?.let { refuse(player, it) }
-        }
-    }
-
-    private fun refusal(result: MoveResult?): String? =
-        when (result) {
-            MoveResult.ACCEPTED, MoveResult.OFFLINE -> null
-            MoveResult.FULL -> "Every course is full right now. Try again in a moment."
-            MoveResult.STALE -> "You're already on your way. Hold on!"
-            MoveResult.UNKNOWN_DESTINATION -> "Oakmere Links isn't open in this release."
-            null -> "The course can't be reached right now. Try again in a moment."
-        }
-
-    private fun refuse(
-        player: Player,
-        message: String,
-    ) {
-        player.sendMessage(Component.text(message, NamedTextColor.RED))
-        player.playSound(Sound.sound(SoundEvent.ENTITY_VILLAGER_NO, Sound.Source.MASTER, 1f, 1f))
     }
 }

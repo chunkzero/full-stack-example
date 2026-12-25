@@ -9,10 +9,13 @@ import com.chunkzero.chunk.runtime.SessionProvider
 import com.chunkzero.chunk.runtime.SessionType
 import com.chunkzero.example.generated.BackendTypes.Shared.Players.JoinArgs
 import com.chunkzero.example.generated.CoroutineBackendClient
+import com.chunkzero.example.generated.Destinations
 import com.chunkzero.example.generated.Worlds
 import com.chunkzero.example.golf.Course
 import com.chunkzero.example.runGameProcess
+import com.chunkzero.example.world.Departures
 import com.chunkzero.example.world.keepAboveVoid
+import com.chunkzero.example.world.lockInventories
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -46,16 +49,17 @@ class LobbySession : CoroutineSession() {
         course = scope.component(Course::class.java)
         val instance = Assets.world(Worlds.Lobby.CLUBHOUSE).shared(scope).await()
         scope.keepAboveVoid { course.spawn }
+        scope.lockInventories()
 
         val backend = CoroutineBackendClient(scope.coroutines.backend(requireNotNull(scope.backend)))
         catalog = Catalog(backend)
-        val departures = Departures(scope)
-        menus = Menus(scope, backend, catalog, visitors, departures::teeOff)
+        val departures = Departures(scope, Destinations.Golf.oakmere, "Oakmere Links")
+        menus = Menus(scope, backend, catalog, visitors, departures::depart)
         hotbar = Hotbar(scope) { player, item -> visitors[player]?.let { menus.open(it, item) } }
         green = PracticeGreen(scope, instance, course.hole(0), ::ballLook, hotbar::give)
         val portal =
             Portal(scope, instance, course.portals.map { it.region }) { player ->
-                if (player in visitors) departures.teeOff(player)
+                if (player in visitors) departures.depart(player)
             }
         scope.repeatEvery(REGION_CHECK) {
             portal.update(visitors.keys)
@@ -74,8 +78,8 @@ class LobbySession : CoroutineSession() {
 
         val visitor =
             Visitor(player, CoroutineBackendClient(scope.coroutines.backend(requireNotNull(scope.backend), player)))
-        visitors[player] = visitor
         scope.own(player, visitor)
+        visitors[player] = visitor
         green.join(player)
         menus.playersChanged()
         scope.coroutines.launch { welcome(visitor) }

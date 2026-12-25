@@ -18,10 +18,12 @@ export const leaderboard = query({
         .collect(size)
         .map(({ player, total }) => ({ name: findProfile(db, player)?.name ?? "Player", value: total }));
     } else {
-      const index = board === "coins" ? "by_coins" : "by_holes_in_one";
+      // Totals are ranked negated, so this leaves out golfers with none.
+      const [index, rank] =
+        board === "coins" ? (["by_coins", "rankCoins"] as const) : (["by_holes_in_one", "rankHolesInOne"] as const);
       rows = db
         .query("golfers")
-        .withIndex(index)
+        .withIndex(index, (q) => q.lt(rank, 0))
         .collect(size)
         .map(({ name, coins, holesInOne }) => ({ name, value: board === "coins" ? coins : holesInOne }));
     }
