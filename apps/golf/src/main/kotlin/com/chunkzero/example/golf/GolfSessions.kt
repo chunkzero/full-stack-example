@@ -4,6 +4,7 @@ import com.chunkzero.chunk.backend.api.PlayerId
 import com.chunkzero.chunk.backend.client.OperationId
 import com.chunkzero.chunk.multistom.CoroutineSession
 import com.chunkzero.chunk.multistom.SessionScope
+import com.chunkzero.chunk.multistom.assets.Assets
 import com.chunkzero.chunk.multistom.coroutines
 import com.chunkzero.chunk.runtime.MoveResult
 import com.chunkzero.chunk.runtime.SessionProvider
@@ -14,15 +15,14 @@ import com.chunkzero.example.generated.BackendTypes.Shared.Rounds
 import com.chunkzero.example.generated.CoroutineBackendClient
 import com.chunkzero.example.generated.Destinations
 import com.chunkzero.example.generated.SessionMethods
+import com.chunkzero.example.generated.Worlds
 import com.chunkzero.example.golf.physics.Shot
 import com.chunkzero.example.runGameProcess
 import com.chunkzero.example.ui.GolfStatus
-import com.chunkzero.example.ui.ResourcePack
 import com.chunkzero.example.ui.ScorecardMenu
 import com.chunkzero.example.ui.ScorecardRow
 import com.chunkzero.example.ui.StatusKind
 import com.chunkzero.example.ui.formatScoreToPar
-import com.chunkzero.example.world.GameWorld
 import com.chunkzero.example.world.keepAboveVoid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
@@ -36,7 +36,7 @@ import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.title.Title
 import net.minestom.server.entity.GameMode
 import net.minestom.server.entity.Player
-import net.minestom.server.instance.InstanceContainer
+import net.minestom.server.instance.Instance
 import net.minestom.server.item.ItemStack
 import net.minestom.server.item.Material
 import org.slf4j.LoggerFactory
@@ -61,7 +61,7 @@ class GolfSession :
     private lateinit var backend: CoroutineBackendClient
     private lateinit var course: Course
     private lateinit var terrain: InstanceTerrain
-    private lateinit var instance: InstanceContainer
+    private lateinit var instance: Instance
     private lateinit var ghost: Deferred<Ghost?>
     private var courseName = "Oakmere Links"
 
@@ -75,7 +75,7 @@ class GolfSession :
     override suspend fun create(scope: SessionScope) {
         this.scope = scope
         course = scope.component(Course::class.java)
-        instance = scope.component(GameWorld::class.java).load(scope)
+        instance = Assets.world(Worlds.Golf.OAKMERE).shared(scope).await()
         terrain = InstanceTerrain(instance)
         scope.keepAboveVoid { course.spawn }
 
@@ -86,7 +86,6 @@ class GolfSession :
 
     override suspend fun join(player: Player) {
         player.teleport(course.spawn).await()
-        player.sendResourcePacks(ResourcePack.request())
         player.gameMode = GameMode.ADVENTURE
         player.isInvulnerable = true
         player.food = 20

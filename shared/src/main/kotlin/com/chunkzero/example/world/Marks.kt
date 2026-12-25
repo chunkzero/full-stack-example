@@ -1,10 +1,12 @@
 package com.chunkzero.example.world
 
+import com.chunkzero.chunk.multistom.assets.Assets
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import net.minestom.server.coordinate.Point
 import net.minestom.server.coordinate.Pos
 import net.minestom.server.coordinate.Vec
+import kotlin.io.path.readText
 
 /** The subset of World Builder's `marks.json` sidecar the example reads: points, blocks and regions. */
 @Serializable
@@ -21,6 +23,9 @@ data class Marks(
     companion object {
         private const val SUPPORTED_VERSION = 1
         private val json = Json { ignoreUnknownKeys = true }
+
+        /** Reads the `marks.json` exported with the app's world [name]. */
+        fun read(name: String): Marks = parse(Assets.file("worlds/$name.marks.json").readText())
 
         fun parse(text: String): Marks {
             val marks = json.decodeFromString<Marks>(text)

@@ -1,8 +1,6 @@
 import { defineSchema, defineTable, v } from "#chunk/schema";
 
 export default defineSchema({
-  // Legacy table kept untouched so retained older deployments keep working; golf data lives in `golfers`.
-  profiles: defineTable({ player: v.player(), coins: v.integer(), visits: v.integer() }).index("by_player", ["player"]),
   golfers: defineTable({
     player: v.player(),
     name: v.string(),

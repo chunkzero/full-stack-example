@@ -10,7 +10,7 @@ export default defineConfig({
   build: { source: "src", output: "dist" },
   plugins: [
     window({
-      hudShaders: true,
+      coreShaders: { hud: true },
       namespace: "example",
       kotlin: {
         target: "multistom",

@@ -9,6 +9,9 @@ const status = {
 };
 
 export default defineScope({
+  packs: {
+    ui: { source: "full-stack-example.zip", required: true, prompt: "Draws the menus and the round HUD." },
+  },
   hooks: {
     ping: createHook("server.ping", (ctx) => ctx.runQuery(status, { host: ctx.host })),
     route: createHook("player.route", () => apps.lobby.destinations.main),

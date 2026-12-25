@@ -21,7 +21,7 @@ build: pack
     chunk build
 
 dev *ARGS: pack
-    scripts/dev.sh {{ ARGS }}
+    chunk dev {{ ARGS }}
 
 format:
     pnpm format
