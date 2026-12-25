@@ -39,7 +39,7 @@
       "shape": "region",
       "color": "#AA00FF",
       "icon": "✦",
-      "description": "Walking in opens the play menu",
+      "description": "Walking in starts the trip to the course",
       "properties": { "destination": { "type": "enum", "required": true, "values": ["golf"] } }
     },
     "leaderboard": {

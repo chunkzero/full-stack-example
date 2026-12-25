@@ -13,11 +13,11 @@ class CourseTest {
           "points": [
             { "name": "tee-2", "kind": "tee", "position": { "x": 20.5, "y": 65.0, "z": 3.5 }, "yaw": 90.0, "properties": { "hole": "2" } },
             { "name": "tee-1", "kind": "tee", "position": { "x": 0.5, "y": 64.0, "z": 0.5 }, "properties": { "hole": "1" } },
-            { "name": "spawn", "kind": "spawn", "position": { "x": 1.0, "y": 70.0, "z": 1.0 }, "tags": ["main"] },
+            { "name": "spawn", "kind": "spawn", "position": { "x": 1.0, "y": 70.0, "z": 1.0 } },
             { "name": "shop", "kind": "npc", "position": { "x": 2.0, "y": 64.0, "z": 2.0 }, "properties": { "id": "shop" } }
           ],
           "blocks": [
-            { "name": "cup-1", "kind": "cup", "position": { "x": 0, "y": 63, "z": 12 }, "state": "minecraft:air", "properties": { "hole": "1" } },
+            { "name": "cup-1", "kind": "cup", "position": { "x": 0, "y": 63, "z": 12 }, "properties": { "hole": "1" } },
             { "name": "cup-2", "kind": "cup", "position": { "x": 30, "y": 64, "z": 3 }, "properties": { "hole": "2" } }
           ],
           "regions": [

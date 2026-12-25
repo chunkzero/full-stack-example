@@ -4,7 +4,7 @@ import com.chunkzero.chunk.backend.api.Destination
 import com.chunkzero.chunk.multistom.SessionScope
 import com.chunkzero.chunk.multistom.coroutines
 import com.chunkzero.chunk.runtime.MoveResult
-import kotlinx.coroutines.CancellationException
+import com.chunkzero.example.attempt
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.launch
 import net.kyori.adventure.sound.Sound
@@ -31,12 +31,7 @@ class Departures(
         scope.coroutines.launch {
             val result =
                 try {
-                    scope.move(player, destination).await()
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    logger.warn("Moving {} to {} failed", player.username, place, error)
-                    null
+                    logger.attempt("Moving ${player.username} to $place") { scope.move(player, destination).await() }
                 } finally {
                     leaving.remove(player)
                 }

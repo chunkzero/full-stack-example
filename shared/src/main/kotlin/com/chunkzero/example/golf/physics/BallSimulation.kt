@@ -226,6 +226,18 @@ class BallSimulation(
 
     private fun leftRegion() = BallEvent.OutOfBounds(position, BallEvent.Reason.LEFT_REGION, restPosition)
 
+    /** The [axis] component of the normal of [face], numbered -x, +x, -y, +y, -z, +z. */
+    private fun faceNormal(
+        face: Int,
+        axis: Int,
+    ) = if (face / 2 != axis) {
+        0.0
+    } else if (face % 2 == 0) {
+        -1.0
+    } else {
+        1.0
+    }
+
     private class WorldBox(
         val blockX: Int,
         val blockY: Int,
@@ -288,30 +300,9 @@ class BallSimulation(
             val faces =
                 doubleArrayOf(px - box.minX, box.maxX - px, py - box.minY, box.maxY - py, pz - box.minZ, box.maxZ - pz)
             val face = faces.indices.minBy { faces[it] }
-            nx =
-                if (face == 0) {
-                    -1.0
-                } else if (face == 1) {
-                    1.0
-                } else {
-                    0.0
-                }
-            ny =
-                if (face == 2) {
-                    -1.0
-                } else if (face == 3) {
-                    1.0
-                } else {
-                    0.0
-                }
-            nz =
-                if (face == 4) {
-                    -1.0
-                } else if (face == 5) {
-                    1.0
-                } else {
-                    0.0
-                }
+            nx = faceNormal(face, 0)
+            ny = faceNormal(face, 1)
+            nz = faceNormal(face, 2)
             depth = faces[face] + r
         }
 

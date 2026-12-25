@@ -20,14 +20,13 @@ class PlayMenu(
     player: Player,
     private val course: CourseSummary,
     initialRecord: CourseRecord?,
-    initialPersonalBest: Int?,
+    private val personalBest: Int?,
     initialPlayerCount: Int,
     private val onTeeOff: () -> Unit,
     private val onShop: () -> Unit,
     private val onProfile: () -> Unit,
 ) : PlayView(player) {
     var record: CourseRecord? by state(initialRecord)
-    var personalBest: Int? by state(initialPersonalBest)
     var playerCount: Int by state(initialPlayerCount)
 
     override fun course(): Component = text(course.name.uppercase())

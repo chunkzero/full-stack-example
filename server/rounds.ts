@@ -23,7 +23,6 @@ const golfSession = v.object({ session: v.session(), app: v.literal("golf"), pla
 export const record = mutation({
   args: {
     player: v.player(),
-    round: v.string(),
     course: v.string(),
     strokes: v.array(v.integer()),
     shots: v.array(v.array(shot)),
@@ -31,24 +30,13 @@ export const record = mutation({
   returns: v.object({
     coins: v.integer(),
     xp: v.integer(),
-    total: v.integer(),
-    par: v.integer(),
     personalBest: v.boolean(),
     courseRecord: v.boolean(),
   }),
-  handler: ({ db, caller }, { player, round, course, strokes, shots }) => {
+  handler: ({ db, caller }, { player, course, strokes, shots }) => {
     if (golfSession.parse(caller).player !== undefined)
       throw new Error("Rounds are recorded by the session, not a player");
-    const earlier = db
-      .query("results")
-      .withIndex("by_round", (q) => q.eq("round", round).eq("player", player))
-      .unique();
-    if (earlier) {
-      const { coins, xp, total, par, personalBest, courseRecord } = earlier;
-      return { coins, xp, total, par, personalBest, courseRecord };
-    }
-
-    const pars = courses[course];
+    const pars = courses[course]?.pars;
     if (!pars) throw new Error(`Unknown course: ${course}`);
     if (strokes.length !== pars.length || shots.length !== pars.length)
       throw new Error(`${course} has ${pars.length} holes`);
@@ -59,7 +47,6 @@ export const record = mutation({
       throw new Error("Shots need a finite yaw and power from 0 to 1");
 
     const total = sum(strokes);
-    const par = sum(pars);
     const aces = strokes.filter((s) => s === 1).length;
     const coins = finishCoins + sum(strokes.map((s, i) => holeCoins(s, pars[i])));
     const xp = finishXp + holeXp * strokes.length;
@@ -91,8 +78,7 @@ export const record = mutation({
       holesInOne,
       rankHolesInOne: -holesInOne,
     });
-    db.insert("results", { round, player, course, total, par, coins, xp, personalBest, courseRecord });
-    return { coins, xp, total, par, personalBest, courseRecord };
+    return { coins, xp, personalBest, courseRecord };
   },
 });
 

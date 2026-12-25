@@ -49,7 +49,7 @@ class PlayerRound(
     private val instance: Instance,
     private val terrain: Terrain,
     private val holes: List<Hole>,
-    private val skin: BallSkin,
+    private val look: BallLook,
     private val ghost: Ghost?,
     private val onHoleFinished: (PlayerRound) -> Unit,
     private val onRoundFinished: (PlayerRound) -> Deferred<Rounds.RecordResult?>,
@@ -66,7 +66,7 @@ class PlayerRound(
                 override val holeName get() = holes.getOrNull(holeIndex)?.name ?: ""
                 override val par get() = holes.getOrNull(holeIndex)?.par ?: 0
                 override val stroke get() = card.holes.getOrNull(holeIndex)?.let { it.score ?: it.strokes } ?: 0
-                override val power get() = if (putter.charging) putter.power.value else null
+                override val power get() = if (putter.charging) putter.power else null
                 override val status get() = this@PlayerRound.status
             },
         )
@@ -101,7 +101,7 @@ class PlayerRound(
     private fun startHole(index: Int) {
         holeIndex = index
         clearHole()
-        ball = GolfBall(scope, instance, terrain, hole, skin, onEvent = ::onBallEvent)
+        ball = GolfBall(scope, instance, terrain, hole, look, onEvent = ::onBallEvent)
         ghost?.let { replay = GhostReplay(scope, instance, terrain, hole, it.shots[index], player) }
         player.teleport(behindBall(hole.ballStart, cupCenter))
         holeStartedAt = ticks
@@ -150,8 +150,7 @@ class PlayerRound(
 
     private fun sunk() {
         val score = holeCard.sink()
-        val name = scoreName(score, hole.par)
-        showStatus(GolfStatus(name.text, statusKind(name.tone)))
+        showStatus(scoreName(score, hole.par))
         celebrate(holeInOne = score == 1)
         finishHole()
     }
@@ -236,12 +235,5 @@ class PlayerRound(
         const val STATUS_TICKS = 60
 
         fun sound(event: SoundEvent) = Sound.sound(event, Sound.Source.PLAYER, 1f, 1f)
-
-        fun statusKind(tone: ScoreTone) =
-            when (tone) {
-                ScoreTone.GOOD -> StatusKind.GOOD
-                ScoreTone.NEUTRAL -> StatusKind.INFO
-                ScoreTone.BAD -> StatusKind.BAD
-            }
     }
 }

@@ -3,9 +3,6 @@ package com.chunkzero.example.golf
 import com.chunkzero.chunk.multistom.SessionScope
 import com.chunkzero.example.golf.physics.BallPhysics
 import com.chunkzero.example.golf.physics.Shot
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.util.RGBLike
 import net.minestom.server.color.Color
@@ -27,7 +24,6 @@ import kotlin.math.atan2
  * One player's putter. While [armed], using the putter starts charging: [power] sweeps 0 → 1 → 0 every
  * [PERIOD_TICKS] and an aim guide is drawn from the ball along the player's yaw. Using it again calls [onShot] with
  * the player's yaw and the current power, then disarms until the session arms it for the next stroke.
- * Closes itself when the player leaves the session.
  */
 class Putter(
     private val scope: SessionScope,
@@ -35,8 +31,8 @@ class Putter(
     private val ball: () -> Point,
     private val onShot: (Shot) -> Unit,
 ) : AutoCloseable {
-    private val currentPower = MutableStateFlow(0.0)
-    val power: StateFlow<Double> = currentPower.asStateFlow()
+    var power = 0.0
+        private set
 
     var armed = false
         set(value) {
@@ -57,7 +53,6 @@ class Putter(
 
     init {
         scope.events.addListener(listener)
-        scope.own(player, this)
     }
 
     private fun onUse(event: PlayerUseItemEvent) {
@@ -77,7 +72,7 @@ class Putter(
             }
 
             else -> {
-                val shot = Shot(player.position.yaw, currentPower.value)
+                val shot = Shot(player.position.yaw, power)
                 armed = false
                 onShot(shot)
             }
@@ -88,7 +83,7 @@ class Putter(
         if (!charging) return
         chargeTicks++
         val phase = (chargeTicks % PERIOD_TICKS).toDouble() / PERIOD_TICKS
-        currentPower.value = if (phase < 0.5) phase * 2 else 2 - phase * 2
+        power = if (phase < 0.5) phase * 2 else 2 - phase * 2
         if (chargeTicks % 2 == 0) drawAimGuide()
     }
 
@@ -96,7 +91,7 @@ class Putter(
         val yaw = Math.toRadians(player.position.yaw.toDouble())
         val direction = Vec(-StrictMath.sin(yaw), 0.0, StrictMath.cos(yaw))
         val origin = ball()
-        val particle = Particle.DUST.withProperties(guideColor(currentPower.value), 0.8f)
+        val particle = Particle.DUST.withProperties(guideColor(power), 0.8f)
         for (step in 1..GUIDE_POINTS) {
             val point = origin.add(direction.mul(step * GUIDE_SPACING))
             player.sendPacket(ParticlePacket(particle, point, Vec.ZERO, 0f, 1))
@@ -105,7 +100,7 @@ class Putter(
 
     private fun stopCharging() {
         chargeTicks = -1
-        currentPower.value = 0.0
+        power = 0.0
     }
 
     override fun close() {
@@ -114,16 +109,16 @@ class Putter(
     }
 
     companion object {
-        const val PERIOD_TICKS = 40
+        private const val PERIOD_TICKS = 40
         private const val DEBOUNCE_TICKS = 5
         private const val GUIDE_POINTS = 6
         private const val GUIDE_SPACING = 0.5
         private val PUTTER = Tag.Boolean("chunk_golf_putter")
 
-        fun item(material: Material = Material.STICK): ItemStack =
-            ItemStack.of(material).withCustomName(Component.text("Putter")).withTag(PUTTER, true)
+        fun item(): ItemStack =
+            ItemStack.of(Material.STICK).withCustomName(Component.text("Putter")).withTag(PUTTER, true)
 
-        fun isPutter(item: ItemStack) = item.getTag(PUTTER) == true
+        private fun isPutter(item: ItemStack) = item.getTag(PUTTER) == true
 
         private fun guideColor(power: Double): RGBLike = Color((255 * power).toInt(), (255 * (1 - power)).toInt(), 60)
     }

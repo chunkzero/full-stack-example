@@ -16,7 +16,7 @@ class LeaderboardsTest {
 
     @Test
     fun `boards list ten ranks and fill missing ones with dashes`() {
-        val rows = listOf(LeaderboardResultItem("Ana", 1, 28), LeaderboardResultItem("Ben", 2, 30))
+        val rows = listOf(LeaderboardResultItem("Ana", 28), LeaderboardResultItem("Ben", 30))
         val lines =
             PlainTextComponentSerializer
                 .plainText()

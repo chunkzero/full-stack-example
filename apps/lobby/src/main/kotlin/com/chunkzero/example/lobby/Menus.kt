@@ -11,6 +11,7 @@ import com.chunkzero.example.generated.BackendTypes.Shared.Shop.BuyResult
 import com.chunkzero.example.generated.BackendTypes.Shared.Shop.CatalogResultItem
 import com.chunkzero.example.generated.BackendTypes.Shared.Shop.EquipArgs
 import com.chunkzero.example.generated.CoroutineBackendClient
+import com.chunkzero.example.golf.ballMaterial
 import com.chunkzero.example.ui.BallSkin
 import com.chunkzero.example.ui.CourseRecord
 import com.chunkzero.example.ui.CourseSummary
@@ -43,9 +44,10 @@ class Menus(
     private var record: CourseRecord? = null
 
     init {
-        watching("course record") { backend.shared.rounds.watchCourseRecord(CourseRecordArgs(OAKMERE)) }
-            .onEach { live ->
-                val latest = live.latest ?: return@onEach
+        backend.shared.rounds
+            .watchCourseRecord(CourseRecordArgs(OAKMERE))
+            .values()
+            .onEach { latest ->
                 record = latest.value()?.let { CourseRecord(it.name(), it.total().toInt()) }
                 visitors.values.forEach { (it.window?.view as? PlayMenu)?.record = record }
             }.launchIn(scope.coroutines)
@@ -69,7 +71,7 @@ class Menus(
                 visitor.player,
                 course = course(),
                 initialRecord = record,
-                initialPersonalBest = best?.toInt(),
+                personalBest = best?.toInt(),
                 initialPlayerCount = visitors.size,
                 onTeeOff = { teeOff(visitor.player) },
                 onShop = { openShop(visitor) },
@@ -90,7 +92,8 @@ class Menus(
     fun openProfile(visitor: Visitor) =
         load(visitor) {
             val profile = currentProfile(visitor)
-            ProfileMenu(visitor.player, card(profile, catalog.items().firstOrNull { it.id() == profile.ball() }))
+            catalog.items()
+            ProfileMenu(visitor.player, card(profile, catalog.find(profile.ball())))
         }
 
     /** The watched profile, or a one-off query until the watch delivers its first value. */
@@ -98,26 +101,14 @@ class Menus(
         visitor.profile ?: visitor.backend.shared.players
             .profile()
 
-    /** Pushes the live profile into whichever of the player's menus shows it, hinting when it may be out of date. */
+    /** Shows a new [profile] in whichever of the player's menus displays it. */
     fun profileChanged(
         visitor: Visitor,
-        freshness: Freshness,
+        profile: ProfileResult,
     ) {
-        val profile = visitor.profile ?: return
         when (val view = visitor.window?.view) {
-            is ProfileMenu -> {
-                view.card = card(profile, catalog.cached.firstOrNull { it.id() == profile.ball() })
-            }
-
-            is ShopMenu -> {
-                view.update(ballSkins(catalog.cached, profile), profile.coins().toInt())
-                val hint = HINTS[freshness]
-                if (hint != null) {
-                    if (view.message == null || view.message in HINTS.values) view.message = hint
-                } else if (view.message in HINTS.values) {
-                    view.message = null
-                }
-            }
+            is ProfileMenu -> view.card = card(profile, catalog.find(profile.ball()))
+            is ShopMenu -> view.update(ballSkins(catalog.cached, profile), profile.coins().toInt())
         }
     }
 
@@ -166,7 +157,7 @@ class Menus(
         scope.coroutines.launch {
             val message =
                 try {
-                    shop(visitor, skin).also { visitor.settled() }
+                    shop(visitor, skin)
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
@@ -184,10 +175,10 @@ class Menus(
         skin: BallSkin,
     ): Component {
         val shop = visitor.backend.shared.shop
-        val click = visitor.operation(if (skin.owned) "equip" else "buy", skin.id)
+        val click = visitor.clicks++
         if (skin.equipped) return Component.text("You're already playing the ${skin.name} ball.", NamedTextColor.GRAY)
         if (!skin.owned) {
-            val bought = shop.buy(BuyArgs(skin.id), scope.operationId(visitor.player, click))
+            val bought = shop.buy(BuyArgs(skin.id), scope.operationId(visitor.player, "buy-$click"))
             when (bought) {
                 BuyResult.bought, BuyResult.owned -> {}
 
@@ -200,7 +191,7 @@ class Menus(
                 }
             }
         }
-        val equipped = shop.equip(EquipArgs(skin.id), scope.operationId(visitor.player, "$click-equip"))
+        val equipped = shop.equip(EquipArgs(skin.id), scope.operationId(visitor.player, "equip-$click"))
         return when {
             !equipped -> Component.text("Couldn't equip ${skin.name}.", NamedTextColor.RED)
             skin.owned -> Component.text("Equipped ${skin.name}.", NamedTextColor.GREEN)
@@ -225,10 +216,5 @@ class Menus(
 
     private companion object {
         val logger = LoggerFactory.getLogger(Menus::class.java)!!
-        val HINTS =
-            mapOf(
-                Freshness.UPDATING to Component.text("Updating...", NamedTextColor.GRAY),
-                Freshness.OFFLINE to Component.text("Offline: showing your last known balance.", NamedTextColor.GRAY),
-            )
     }
 }

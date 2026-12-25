@@ -8,6 +8,7 @@ import com.chunkzero.chunk.multistom.assets.Assets
 import com.chunkzero.chunk.multistom.coroutines
 import com.chunkzero.chunk.runtime.SessionProvider
 import com.chunkzero.chunk.runtime.SessionType
+import com.chunkzero.example.attempt
 import com.chunkzero.example.generated.BackendTypes.Shared.Courses
 import com.chunkzero.example.generated.BackendTypes.Shared.Players
 import com.chunkzero.example.generated.BackendTypes.Shared.Rounds
@@ -25,7 +26,6 @@ import com.chunkzero.example.ui.formatScoreToPar
 import com.chunkzero.example.world.Departures
 import com.chunkzero.example.world.keepAboveVoid
 import com.chunkzero.example.world.lockInventories
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -38,8 +38,6 @@ import net.kyori.adventure.title.Title
 import net.minestom.server.entity.GameMode
 import net.minestom.server.entity.Player
 import net.minestom.server.instance.Instance
-import net.minestom.server.item.ItemStack
-import net.minestom.server.item.Material
 import org.slf4j.LoggerFactory
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
@@ -97,14 +95,10 @@ class GolfSession :
         player.setHeldItemSlot(0)
 
         val backend = playerBackend(player)
-        try {
+        logger.attempt("Registering ${player.username}") {
             backend.shared.players.join(Players.JoinArgs(player.username), scope.operationId(player, "join"))
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            logger.warn("Registering {} failed", player.username, error)
         }
-        val skin = ballSkin(backend)
+        val look = ballLook(backend)
         val ghost = loadGhost()
 
         val round =
@@ -114,7 +108,7 @@ class GolfSession :
                 instance,
                 terrain,
                 course.roundHoles,
-                skin,
+                look,
                 ghost,
                 onHoleFinished = { refreshScorecards() },
                 onRoundFinished = ::startSave,
@@ -183,7 +177,6 @@ class GolfSession :
             Rounds.RecordArgs(
                 COURSE,
                 PlayerId(player.uuid.toString()),
-                "${scope.id}/${player.uuid}/$number",
                 round.card.holes.map { hole ->
                     hole.shots.map { Rounds.RecordArgs.ShotsItemItem(it.power, it.yaw.toDouble()) }
                 },
@@ -201,24 +194,18 @@ class GolfSession :
         args: Rounds.RecordArgs,
         operation: OperationId,
     ): Rounds.RecordResult? {
-        for (attempt in 1..RECORD_ATTEMPTS) {
-            try {
-                return backend.shared.rounds.record_(args, operation)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                logger.warn("Recording round {} failed (attempt {})", args.round(), attempt, error)
-                if (attempt < RECORD_ATTEMPTS) {
-                    if (rounds[round.player] === round && round.player.isOnline) {
-                        round.player.sendMessage(
-                            Component.text("Saving your round failed, retrying...", NamedTextColor.RED),
-                        )
-                    }
-                    delay(RECORD_RETRY_DELAY)
-                }
+        suspend fun save() =
+            logger.attempt("Recording ${round.player.username}'s round") {
+                backend.shared.rounds.record_(args, operation)
             }
+        repeat(RECORD_RETRIES) {
+            save()?.let { return it }
+            if (rounds[round.player] === round) {
+                round.player.sendMessage(Component.text("Saving your round failed, retrying...", NamedTextColor.RED))
+            }
+            delay(RECORD_RETRY_DELAY)
         }
-        return null
+        return save()
     }
 
     private suspend fun showResults(
@@ -227,8 +214,8 @@ class GolfSession :
     ) {
         val player = round.player
         val result = save.await()
-        if (!player.isOnline || rounds[player] !== round) return
-        announce(player, round.card, result)
+        if (rounds[player] !== round) return
+        announce(round, result)
 
         openScorecard(player)
         delay(RESULTS_DELAY)
@@ -236,17 +223,17 @@ class GolfSession :
     }
 
     private fun announce(
-        player: Player,
-        card: RoundCard,
+        round: PlayerRound,
         result: Rounds.RecordResult?,
     ) {
-        val line = "Round complete: ${card.total} (${formatScoreToPar(card.toPar)})"
+        val player = round.player
+        val line = "Round complete: ${round.card.total} (${formatScoreToPar(round.card.toPar)})"
         player.sendMessage(Component.text(line, NamedTextColor.GOLD))
         if (result == null) {
             player.sendMessage(
                 Component.text("Your round couldn't be saved, so no rewards this time.", NamedTextColor.RED),
             )
-            rounds[player]?.showStatus(GolfStatus("Round not saved", StatusKind.BAD))
+            round.showStatus(GolfStatus("Round not saved", StatusKind.BAD))
             return
         }
         player.sendMessage(Component.text("+${result.coins()} coins, +${result.xp()} XP", NamedTextColor.YELLOW))
@@ -255,71 +242,53 @@ class GolfSession :
         } else if (result.personalBest()) {
             player.sendMessage(Component.text("New personal best!", NamedTextColor.GREEN))
         }
-        rounds[player]?.showStatus(GolfStatus("Round complete", StatusKind.GOOD))
+        round.showStatus(GolfStatus("Round complete", StatusKind.GOOD))
     }
 
     private fun playerBackend(player: Player) =
         CoroutineBackendClient(scope.coroutines.backend(requireNotNull(scope.backend), player))
 
-    private suspend fun ballSkin(backend: CoroutineBackendClient): BallSkin =
-        try {
-            val ball =
-                backend.shared.players
-                    .profile()
-                    .ball()
-            val item =
+    private suspend fun ballLook(backend: CoroutineBackendClient): BallLook {
+        val item =
+            logger.attempt("Loading the ball skin") {
+                val ball =
+                    backend.shared.players
+                        .profile()
+                        .ball()
                 backend.shared.shop
                     .catalog()
                     .firstOrNull { it.id() == ball }
                     ?.item()
-            BallSkin(ItemStack.of(item?.let(Material::fromKey) ?: Material.SNOWBALL), BallSkin.DEFAULT.scale)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            logger.warn("Loading the ball skin failed", error)
-            BallSkin.DEFAULT
-        }
-
-    private suspend fun checkPars() {
-        try {
-            val server = backend.shared.courses.course(Courses.CourseArgs(COURSE))
-            if (server == null) {
-                logger.warn("The backend doesn't know course {}", COURSE)
-                return
             }
+        return BallLook(ballMaterial(item))
+    }
+
+    /** Warns when the backend scores rounds against different pars than the world's marks. */
+    private suspend fun checkPars() {
+        logger.attempt("Checking course $COURSE") {
+            val server = requireNotNull(backend.shared.courses.course(Courses.CourseArgs(COURSE)))
             courseName = server.name()
             val serverPars = server.pars().map(Long::toInt)
             if (serverPars != pars) logger.warn("Course {} pars differ: marks {}, backend {}", COURSE, pars, serverPars)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            logger.warn("Checking course {} failed", COURSE, error)
         }
     }
 
     private suspend fun loadGhost(): Ghost? =
-        try {
+        logger.attempt("Loading the course record") {
             backend.shared.rounds
                 .courseRecord(Rounds.CourseRecordArgs(COURSE))
                 ?.takeIf { it.shots().size == course.roundHoles.size }
                 ?.let { record ->
                     Ghost(
                         record.name(),
-                        record.shots().map { hole ->
-                            hole.map { Shot(it.yaw().toFloat(), it.power()) }
-                        },
+                        record.shots().map { hole -> hole.map { Shot(it.yaw().toFloat(), it.power()) } },
                     )
                 }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            logger.warn("Loading the course record failed", error)
-            null
         }
 
     private companion object {
         val logger = LoggerFactory.getLogger(GolfSession::class.java)!!
-        const val RECORD_ATTEMPTS = 4
+        const val RECORD_RETRIES = 3
         val RECORD_RETRY_DELAY = 3.seconds
         val RESULTS_DELAY = 15.seconds
     }

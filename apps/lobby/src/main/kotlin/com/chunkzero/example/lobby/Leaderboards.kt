@@ -47,21 +47,18 @@ fun showLeaderboards(
             it.text = renderLeaderboard(board, emptyList())
         }
         display.setInstance(instance, mark.position.sub(0.0, HALF_HEIGHT, 0.0))
-        val course = if (board == Board.course_record) OAKMERE else null
-        watching("leaderboard $board") {
-            backend.shared.leaderboards.watchLeaderboard(LeaderboardArgs(board, course))
-        }.onEach { live ->
-            display.editEntityMeta(TextDisplayMeta::class.java) {
-                it.text = renderLeaderboard(board, live.latest?.value() ?: emptyList(), live.freshness)
-            }
-        }.launchIn(scope.coroutines)
+        backend.shared.leaderboards
+            .watchLeaderboard(LeaderboardArgs(board, OAKMERE))
+            .values()
+            .onEach { rows ->
+                display.editEntityMeta(TextDisplayMeta::class.java) { it.text = renderLeaderboard(board, rows.value()) }
+            }.launchIn(scope.coroutines)
     }
 }
 
 fun renderLeaderboard(
     board: Board,
     rows: List<LeaderboardResultItem>,
-    freshness: Freshness = Freshness.LIVE,
 ): Component {
     val (title, subtitle) =
         when (board) {
@@ -75,19 +72,7 @@ fun renderLeaderboard(
             .append(Component.text(title.uppercase(), GOLD, TextDecoration.BOLD))
             .appendNewline()
             .append(Component.text(subtitle, NamedTextColor.GRAY))
-            .also {
-                when (freshness) {
-                    Freshness.LIVE -> {}
-
-                    Freshness.UPDATING -> {
-                        it.append(Component.text(" · updating…", NamedTextColor.DARK_GRAY))
-                    }
-
-                    Freshness.OFFLINE -> {
-                        it.append(Component.text(" · offline", NamedTextColor.DARK_GRAY))
-                    }
-                }
-            }.appendNewline()
+            .appendNewline()
     for (rank in 1..ROWS) {
         text.appendNewline().append(row(board, rank, rows.getOrNull(rank - 1)))
     }

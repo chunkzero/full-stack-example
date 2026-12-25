@@ -19,18 +19,19 @@ import net.minestom.server.network.packet.server.play.ParticlePacket
 import net.minestom.server.particle.Particle
 import net.minestom.server.timer.TaskSchedule
 
-/** How a ball looks: any vanilla [item] shown at [scale]. */
-data class BallSkin(
-    val item: ItemStack,
-    val scale: Float,
+/** How a ball looks: a vanilla [item] shown at [scale]. */
+data class BallLook(
+    val item: Material,
+    val scale: Double = 0.6,
 ) {
     companion object {
-        val DEFAULT = BallSkin(ItemStack.of(Material.SNOWBALL), 0.6f)
-
         /** Stained glass renders translucent, which suits ghosts. */
-        val GHOST = BallSkin(ItemStack.of(Material.WHITE_STAINED_GLASS), 0.3f)
+        val GHOST = BallLook(Material.WHITE_STAINED_GLASS, 0.3)
     }
 }
+
+/** The item for a ball in the shop's catalog, or a snowball when it isn't known. */
+fun ballMaterial(item: String?): Material = item?.let(Material::fromKey) ?: Material.SNOWBALL
 
 /** Where a hole's ball starts: resting on the ground at the tee. */
 val Hole.ballStart: Vec get() = tee.asVec().add(0.0, BallPhysics.RADIUS, 0.0)
@@ -45,12 +46,11 @@ class GolfBall(
     instance: Instance,
     terrain: Terrain,
     hole: Hole,
-    skin: BallSkin = BallSkin.DEFAULT,
+    look: BallLook,
     private val viewer: Player? = null,
-    private val trail: Particle? = Particle.WHITE_SMOKE,
     private val onEvent: (BallEvent) -> Unit,
 ) : AutoCloseable {
-    val simulation = BallSimulation(terrain, hole.cup, hole.region, hole.ballStart)
+    private val simulation = BallSimulation(terrain, hole.cup, hole.region, hole.ballStart)
     private val display = Entity(scope.process, EntityType.ITEM_DISPLAY)
     private val task =
         scope.scheduler
@@ -67,8 +67,8 @@ class GolfBall(
     init {
         display.setNoGravity(true)
         display.editEntityMeta(ItemDisplayMeta::class.java) {
-            it.itemStack = skin.item
-            it.scale = Vec(skin.scale.toDouble())
+            it.itemStack = ItemStack.of(look.item)
+            it.scale = Vec(look.scale)
             it.posRotInterpolationDuration = 1
             it.billboardRenderConstraints = AbstractDisplayMeta.BillboardConstraints.CENTER
         }
@@ -88,14 +88,10 @@ class GolfBall(
     }
 
     private fun tick() {
-        if (!simulation.moving) return
+        if (!moving) return
         val event = simulation.tick()
         display.teleport(position.asPos())
-        if (trail != null &&
-            simulation.moving
-        ) {
-            display.sendPacketToViewers(ParticlePacket(trail, position, Vec.ZERO, 0f, 1))
-        }
+        if (moving) display.sendPacketToViewers(ParticlePacket(Particle.WHITE_SMOKE, position, Vec.ZERO, 0f, 1))
         event?.let(onEvent)
     }
 

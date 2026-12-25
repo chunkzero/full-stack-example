@@ -1,6 +1,8 @@
 package com.chunkzero.example.golf
 
 import com.chunkzero.example.golf.physics.Shot
+import com.chunkzero.example.ui.GolfStatus
+import com.chunkzero.example.ui.StatusKind
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -67,18 +69,17 @@ class RoundCardTest {
         assertEquals(listOf(1, 5, null), round.scores)
         assertEquals(6, round.total)
         assertEquals(1, round.toPar)
-        assertFalse(round.complete)
     }
 
     @Test
     fun `scores are named against par`() {
-        assertEquals(ScoreName("Hole in one!", ScoreTone.GOOD), scoreName(1, 3))
+        assertEquals(GolfStatus("Hole in one!", StatusKind.GOOD), scoreName(1, 3))
         assertEquals("Albatross", scoreName(2, 5).text)
         assertEquals("Eagle", scoreName(2, 4).text)
         assertEquals("Birdie", scoreName(2, 3).text)
-        assertEquals(ScoreName("Par", ScoreTone.NEUTRAL), scoreName(3, 3))
+        assertEquals(GolfStatus("Par", StatusKind.INFO), scoreName(3, 3))
         assertEquals("Bogey", scoreName(4, 3).text)
         assertEquals("Double bogey", scoreName(5, 3).text)
-        assertEquals(ScoreName("+4", ScoreTone.BAD), scoreName(6, 2))
+        assertEquals(GolfStatus("+4", StatusKind.BAD), scoreName(6, 2))
     }
 }

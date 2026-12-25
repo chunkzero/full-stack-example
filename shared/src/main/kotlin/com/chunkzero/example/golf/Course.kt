@@ -18,11 +18,6 @@ data class Hole(
     val region: BlockRegion,
 )
 
-data class Portal(
-    val region: BlockRegion,
-    val destination: String,
-)
-
 data class Leaderboard(
     val position: Pos,
     val board: String,
@@ -33,57 +28,42 @@ data class Npc(
     val id: String,
 )
 
-/** The typed view of a world's marks. Hole 0 is the lobby practice green. */
+/** The typed view of a world's marks: its [holes] sorted by number, where 0 is the lobby practice green. */
 class Course(
-    /** Holes sorted by number. */
     val holes: List<Hole>,
-    val spawns: List<Pos>,
-    val portals: List<Portal>,
+    val spawn: Pos,
+    val portals: List<BlockRegion>,
     val leaderboards: List<Leaderboard>,
     val npcs: List<Npc>,
 ) {
-    fun hole(number: Int): Hole = requireNotNull(holes.firstOrNull { it.number == number }) { "No hole $number" }
+    fun hole(number: Int): Hole = holes.first { it.number == number }
 
     /** Holes played in a round, i.e. all but the practice green. */
     val roundHoles: List<Hole> get() = holes.filter { it.number > 0 }
 
-    val spawn: Pos get() = spawns.firstOrNull() ?: holes.first().tee
-
     companion object {
         fun from(marks: Marks): Course {
-            val tees = marks.ofKind<PointMark>("tee").associateUniqueBy { it.int("hole") }
-            val cups = marks.ofKind<BlockMark>("cup").associateUniqueBy { it.int("hole") }
+            val tees = marks.ofKind<PointMark>("tee").associateBy { it.int("hole") }
+            val cups = marks.ofKind<BlockMark>("cup").associateBy { it.int("hole") }
             val holes =
-                marks
-                    .ofKind<RegionMark>("hole")
-                    .map {
-                        val number = it.int("hole")
-                        Hole(
-                            number = number,
-                            name = it.string("name"),
-                            par = it.int("par"),
-                            tee = requireNotNull(tees[number]) { "Hole $number has no tee" }.pos,
-                            cup = requireNotNull(cups[number]) { "Hole $number has no cup" }.position,
-                            region = it.region,
-                        )
-                    }.sortedBy { it.number }
-            require(holes.isNotEmpty()) { "The world has no holes" }
-            holes.zipWithNext().forEach { (a, b) ->
-                require(a.number != b.number) { "Hole ${a.number} is marked twice" }
-            }
+                marks.ofKind<RegionMark>("hole").map {
+                    val number = it.int("hole")
+                    Hole(
+                        number = number,
+                        name = it.string("name"),
+                        par = it.int("par"),
+                        tee = requireNotNull(tees[number]) { "Hole $number has no tee" }.pos,
+                        cup = requireNotNull(cups[number]) { "Hole $number has no cup" }.position,
+                        region = it.region,
+                    )
+                }
             return Course(
-                holes = holes,
-                spawns = marks.ofKind<PointMark>("spawn").map { it.pos },
-                portals = marks.ofKind<RegionMark>("portal").map { Portal(it.region, it.string("destination")) },
+                holes = holes.sortedBy { it.number },
+                spawn = marks.ofKind<PointMark>("spawn").first().pos,
+                portals = marks.ofKind<RegionMark>("portal").map { it.region },
                 leaderboards = marks.ofKind<PointMark>("leaderboard").map { Leaderboard(it.pos, it.string("board")) },
                 npcs = marks.ofKind<PointMark>("npc").map { Npc(it.pos, it.string("id")) },
             )
         }
-
-        private fun <T> List<T>.associateUniqueBy(key: (T) -> Int): Map<Int, T> =
-            groupBy(key).mapValues { (number, marks) ->
-                require(marks.size == 1) { "Hole $number has ${marks.size} marks of the same kind" }
-                marks.single()
-            }
     }
 }
